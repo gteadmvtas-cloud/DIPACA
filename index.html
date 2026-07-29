@@ -1,0 +1,874 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard Ejecutivo Móvil</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.2.0"></script>
+</head>
+<body class="bg-slate-100 p-2 md:p-6 font-sans text-slate-800 relative min-h-screen">
+
+    <div id="pantallaCarga" class="fixed inset-0 bg-slate-900 z-50 flex flex-col items-center justify-center text-white transition-opacity duration-300">
+        <div class="animate-spin rounded-full h-16 w-16 border-t-4 border-b-4 border-emerald-500 mb-4"></div>
+        <h2 class="text-xl font-bold">Conectando con la base de datos...</h2>
+    </div>
+
+    <div id="pantallaLogin" class="fixed inset-0 bg-slate-900 z-40 flex flex-col items-center justify-center hidden">
+        <div class="bg-white p-8 rounded-xl shadow-2xl w-[90%] max-w-md border-t-4 border-emerald-500">
+            <h2 class="text-2xl font-black text-slate-900 mb-2 text-center">Acceso de Asesores</h2>
+            <p class="text-slate-500 text-sm text-center mb-6">Ingresa tus credenciales de ruta</p>
+            
+            <div class="mb-4">
+                <label class="block text-xs font-bold text-slate-700 mb-1 uppercase">Usuario / Código</label>
+                <input type="text" id="loginUsuario" placeholder="Ej: 1A o ADMIN" class="w-full p-3 border border-slate-300 rounded-lg focus:ring-2 focus:ring-emerald-500 focus:outline-none uppercase font-bold">
+            </div>
+            <div class="mb-6">
+                <label class="block text-xs font-bold text-slate-700 mb-1 uppercase">Contraseña</label>
+                <input type="password" id="loginClave" placeholder="••••••••" class="w-full p-3 border border-slate-300 rounded-lg focus:ring-2 focus:ring-emerald-500 focus:outline-none">
+            </div>
+            <div id="loginError" class="hidden bg-red-100 text-red-700 p-3 rounded-lg text-sm font-bold mb-4 text-center">
+                Credenciales incorrectas.
+            </div>
+            <button onclick="iniciarSesion()" class="w-full bg-slate-900 hover:bg-slate-800 text-white font-bold py-3 rounded-lg transition shadow-md">
+                Ingresar al Dashboard
+            </button>
+        </div>
+    </div>
+
+    <div id="modalAdmin" class="fixed inset-0 bg-slate-900 bg-opacity-95 z-50 flex flex-col items-center justify-center hidden p-4">
+        <div class="bg-white p-6 rounded-xl shadow-2xl w-full max-w-2xl max-h-[90vh] overflow-hidden flex flex-col">
+            <div class="flex justify-between items-center mb-4 border-b pb-3">
+                <h2 class="text-xl font-black text-slate-900">Gestión de Accesos</h2>
+                <button onclick="cerrarAdmin()" class="text-slate-500 hover:text-red-500 font-bold text-xl">✕</button>
+            </div>
+            <div class="overflow-y-auto flex-1 pr-2">
+                <table class="min-w-full text-sm text-left">
+                    <thead class="bg-slate-100 text-slate-600 uppercase font-bold text-xs">
+                        <tr><th class="px-3 py-2">Ruta</th><th class="px-3 py-2">Asesor</th><th class="px-3 py-2">Contraseña Actual</th><th class="px-3 py-2 text-center">Acción</th></tr>
+                    </thead>
+                    <tbody id="tablaUsuariosAdmin" class="divide-y divide-slate-200"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div id="modalDetalles" class="fixed inset-0 bg-slate-900 bg-opacity-90 z-50 flex flex-col items-center justify-center hidden p-4">
+        <div class="bg-white p-6 rounded-xl shadow-2xl w-full max-w-2xl max-h-[90vh] overflow-hidden flex flex-col">
+            <div class="flex justify-between items-center mb-4 border-b pb-3">
+                <h2 id="modalDetallesTitulo" class="text-lg md:text-xl font-black text-slate-900 uppercase">Detalle</h2>
+                <button onclick="cerrarModalDetalles()" class="text-slate-500 hover:text-red-500 font-bold text-xl">✕</button>
+            </div>
+            <div id="modalDetallesContenido" class="overflow-y-auto flex-1 pr-2">
+                <!-- Se inyecta tabla o lista dinámicamente -->
+            </div>
+        </div>
+    </div>
+
+    <div id="appPrincipal" class="max-w-[1400px] mx-auto bg-white rounded-xl shadow-xl p-4 md:p-6 border-t-4 border-slate-900 mt-2 hidden">
+        
+        <div class="border-b border-slate-200 pb-3 mb-4 flex justify-between items-center gap-2">
+            <div>
+                <h1 class="text-xl md:text-3xl font-black text-slate-900 tracking-tight">Gestión Estratégica</h1>
+                <p class="text-xs md:text-sm text-slate-500 font-medium mt-1">
+                    Visor Móvil - <span id="lblRutaActiva" class="font-bold text-emerald-600"></span>
+                </p>
+            </div>
+            <div class="flex gap-2">
+                <button id="btnAdmin" onclick="abrirAdmin()" class="hidden bg-indigo-100 text-indigo-700 p-2.5 rounded-lg shadow-sm hover:bg-indigo-200 transition text-sm font-bold border border-indigo-200">
+                    ⚙️ Admin
+                </button>
+                <button onclick="location.reload()" class="bg-slate-100 p-2.5 rounded-lg shadow-sm hover:bg-slate-200 transition text-lg border border-slate-200">
+                    🔄
+                </button>
+            </div>
+        </div>
+
+        <div class="mb-4 bg-slate-50 p-3 rounded-lg border border-slate-200 flex items-center justify-between shadow-sm">
+            <label class="text-xs font-bold text-slate-600 uppercase flex items-center gap-2">📅 Filtro Global de Fecha:</label>
+            <select id="filtroFechaGlobal" onchange="aplicarFiltroFechaGlobal()" class="p-2 rounded-md bg-white border border-slate-300 text-sm focus:ring-emerald-500 font-bold text-slate-800 w-1/2 md:w-1/4 shadow-sm"></select>
+        </div>
+
+        <div class="flex flex-wrap md:flex-nowrap gap-2 border-b border-slate-300 mb-6 pb-2">
+            <button id="btnTabObjetivos" onclick="cambiarPestaña('objetivos')" class="flex-1 py-2.5 px-2 bg-slate-900 text-white font-bold rounded-lg transition tracking-wide text-[10px] md:text-sm text-center shadow-sm border-b-4 border-emerald-500">
+                🎯 OBJETIVOS
+            </button>
+            <button id="btnTabGeneral" onclick="cambiarPestaña('general')" class="flex-1 py-2.5 px-2 bg-slate-200 text-slate-700 hover:bg-slate-300 font-bold rounded-lg transition tracking-wide text-[10px] md:text-sm text-center shadow-sm">
+                📊 SELL OUT
+            </button>
+            <button id="btnTabClientes" onclick="cambiarPestaña('clientes')" class="flex-1 py-2.5 px-2 bg-slate-200 text-slate-700 hover:bg-slate-300 font-bold rounded-lg transition tracking-wide text-[10px] md:text-sm text-center shadow-sm">
+                👥 CARTERA
+            </button>
+        </div>
+
+        <!-- TAB OBJETIVOS -->
+        <div id="tabObjetivos">
+            <div id="contenedorParametros"></div>
+            <div id="cajaSelectorAsesorMetas" class="bg-indigo-50 p-4 rounded-lg border border-indigo-200 shadow-sm mb-6 relative overflow-hidden">
+                <div class="absolute top-0 left-0 w-1 h-full bg-indigo-600"></div>
+                <label class="block text-xs md:text-sm font-bold text-slate-700 mb-2 uppercase tracking-wide">👤 Selecciona tu Ruta / Visión Global</label>
+                <select id="filtroAsesorMetas" onchange="renderizarMetas()" class="w-full p-3 rounded-md bg-white border border-slate-300 text-sm font-bold text-indigo-700 shadow-sm focus:ring-indigo-500"></select>
+            </div>
+            
+            <div id="contenedorGraficosMetas" class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6 hidden">
+                <div class="bg-white p-4 rounded-lg shadow-sm border border-slate-200">
+                    <h3 class="text-[11px] font-bold text-slate-500 uppercase text-center mb-2">Cumplimiento en Dólares ($)</h3>
+                    <div class="h-[200px] relative"><canvas id="cg_obj_dolar"></canvas></div>
+                </div>
+                <div class="bg-white p-4 rounded-lg shadow-sm border border-slate-200">
+                    <h3 class="text-[11px] font-bold text-slate-500 uppercase text-center mb-2">Volumen por Marca (Cajas)</h3>
+                    <div class="h-[200px]"><canvas id="cg_obj_marcas"></canvas></div>
+                </div>
+            </div>
+            <div class="text-[10px] text-slate-400 font-bold mb-2 uppercase tracking-wider text-right">💡 Haz clic en cada métrica para ver detalles</div>
+            <div id="contenedorMetas" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+        </div>
+
+        <!-- TAB SELL OUT (GENERAL) -->
+        <div id="tabGeneral" class="hidden">
+            <div class="bg-white p-4 md:p-5 rounded-lg shadow-sm border border-slate-200 mb-4 relative overflow-hidden">
+                <div class="absolute left-0 top-0 h-full w-1 bg-indigo-600"></div>
+                <h2 class="text-sm font-bold text-slate-900 mb-4 uppercase flex items-center gap-2">
+                    <span class="text-lg">⚙️</span> Filtros de Análisis
+                </h2>
+                <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+                    <div><label class="block text-xs font-bold text-slate-500 mb-1 uppercase">📍 Zona</label><select id="filtroZona" onchange="actualizarFiltrosCascada()" class="w-full p-2.5 rounded-md bg-slate-50 border border-slate-300 text-xs md:text-sm focus:ring-indigo-500 font-medium"></select></div>
+                    <div id="cajaFiltroAsesorGen"><label class="block text-xs font-bold text-slate-500 mb-1 uppercase">👤 Asesor</label><select id="filtroAsesor" onchange="actualizarFiltrosCascada()" class="w-full p-2.5 rounded-md bg-slate-50 border border-slate-300 text-xs md:text-sm focus:ring-indigo-500 font-medium"></select></div>
+                    <div><label class="block text-xs font-bold text-slate-500 mb-1 uppercase">🏭 Marca</label><select id="filtroProveedor" onchange="renderizarDashboardGeneral()" class="w-full p-2.5 rounded-md bg-slate-50 border border-slate-300 text-xs md:text-sm focus:ring-indigo-500 font-medium"></select></div>
+                    <div><label class="block text-xs font-bold text-slate-500 mb-1 uppercase">📅 Semana</label><select id="filtroSemana" onchange="renderizarDashboardGeneral()" class="w-full p-2.5 rounded-md bg-slate-50 border border-slate-300 text-xs md:text-sm focus:ring-indigo-500 font-medium"></select></div>
+                </div>
+                <button onclick="limpiarFiltros('general')" class="mt-4 w-full bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold py-2.5 rounded-md text-xs md:text-sm transition">Restablecer Filtros</button>
+            </div>
+
+            <!-- Toggle Métrica Sell Out -->
+            <div class="flex justify-end mb-4">
+                <div class="inline-flex bg-slate-200 rounded-lg p-1">
+                    <button id="btnToggleDol" onclick="cambiarMetricaGeneral('dolares')" class="px-5 py-1.5 text-xs font-black rounded-md bg-white shadow-sm text-emerald-700 transition">Dólares ($)</button>
+                    <button id="btnToggleCaj" onclick="cambiarMetricaGeneral('cajas')" class="px-5 py-1.5 text-xs font-black rounded-md text-slate-500 hover:text-slate-800 transition">Cajas</button>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 md:gap-6 mb-6">
+                <div class="bg-white p-4 rounded-lg border border-slate-200 relative overflow-hidden text-center md:text-left"><div class="absolute top-0 left-0 w-full h-1 bg-emerald-500"></div><span class="text-[11px] md:text-xs text-slate-500 uppercase font-bold tracking-wider">Ingresos Totales</span><div id="kpiDolares" class="text-xl md:text-3xl font-black text-slate-900 mt-1">$0</div></div>
+                <div class="bg-white p-4 rounded-lg border border-slate-200 relative overflow-hidden text-center md:text-left"><div class="absolute top-0 left-0 w-full h-1 bg-blue-600"></div><span class="text-[11px] md:text-xs text-slate-500 uppercase font-bold tracking-wider">Volumen Total</span><div id="kpiCajas" class="text-xl md:text-3xl font-black text-slate-900 mt-1">0</div></div>
+                <div class="bg-white p-4 rounded-lg border border-slate-200 relative overflow-hidden text-center md:text-left"><div class="absolute top-0 left-0 w-full h-1 bg-indigo-500"></div><span class="text-[11px] md:text-xs text-slate-500 uppercase font-bold tracking-wider">Clientes Atendidos</span><div id="kpiClientes" class="text-xl md:text-3xl font-black text-slate-900 mt-1">0</div></div>
+                <div class="bg-white p-4 rounded-lg border border-slate-200 relative overflow-hidden text-center md:text-left"><div class="absolute top-0 left-0 w-full h-1 bg-amber-500"></div><span class="text-[11px] md:text-xs text-slate-500 uppercase font-bold tracking-wider">Ticket Promedio</span><div id="kpiTicket" class="text-xl md:text-3xl font-black text-slate-900 mt-1">$0</div></div>
+            </div>
+
+            <div class="bg-white p-4 md:p-6 rounded-lg border border-slate-200 mb-6 shadow-sm">
+                <h2 class="text-sm font-bold mb-4 uppercase text-slate-800">Tendencia de Sell Out (Semanas)</h2>
+                <div class="h-[250px] md:h-[350px] w-full"><canvas id="cg_tendencia"></canvas></div>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
+                <div class="bg-white p-4 md:p-6 rounded-lg border border-slate-200 shadow-sm"><h2 class="font-bold text-sm mb-4 uppercase">Por Zona</h2><div class="h-[250px] md:h-[320px]"><canvas id="cg_zona"></canvas></div></div>
+                <div class="bg-white p-4 md:p-6 rounded-lg border border-slate-200 shadow-sm"><h2 class="font-bold text-sm mb-4 uppercase">Por Proveedor</h2><div class="h-[250px] md:h-[320px]"><canvas id="cg_proveedor"></canvas></div></div>
+                <div id="cajaGraficoAsesor" class="bg-white p-4 md:p-6 rounded-lg border border-slate-200 shadow-sm"><h2 class="font-bold text-sm mb-4 uppercase">Por Asesor</h2><div class="h-[250px] md:h-[320px]"><canvas id="cg_asesor"></canvas></div></div>
+                <div class="bg-white p-4 md:p-6 rounded-lg border border-slate-200 shadow-sm"><h2 class="font-bold text-sm mb-4 uppercase">Ventas por Semana ($ vs Cajas)</h2><div class="h-[250px] md:h-[320px]"><canvas id="cg_semanal_doble"></canvas></div></div>
+            </div>
+
+            <div class="bg-white p-4 md:p-6 rounded-lg border border-slate-200 shadow-sm">
+                <h2 class="text-sm md:text-lg font-bold mb-4 uppercase">Detalle de Clientes Core (Top 20)</h2>
+                <div class="overflow-x-auto max-h-[400px] overflow-y-auto">
+                    <table class="min-w-full text-xs md:text-sm text-left border-collapse relative">
+                        <thead class="bg-slate-50 border-y border-slate-200 sticky top-0 shadow-sm z-10 text-slate-500 uppercase font-bold">
+                            <tr><th class="px-4 py-3">Rank</th><th class="px-4 py-3">Cliente</th><th class="px-4 py-3">Zona</th><th class="px-4 py-3 text-right">Cajas</th><th class="px-4 py-3 text-right">Valor ($)</th></tr>
+                        </thead>
+                        <tbody id="tablaTopClientes" class="divide-y divide-slate-100"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- TAB CARTERA -->
+        <div id="tabClientes" class="hidden">
+            <div class="bg-white p-4 md:p-5 rounded-lg shadow-sm border border-slate-200 mb-6 relative overflow-hidden">
+                <div class="absolute left-0 top-0 h-full w-1 bg-sky-500"></div>
+                <h2 class="text-sm font-bold text-slate-900 mb-4 uppercase flex items-center gap-2">
+                    <span class="text-lg">🔍</span> Cobertura de Cartera
+                </h2>
+                <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
+                    <div><label class="block text-[10px] md:text-xs font-bold text-slate-500 mb-1 uppercase">📍 Zona</label><select id="filtroZonaCli" onchange="actualizarFiltrosCascadaCli()" class="w-full p-2.5 rounded-md bg-slate-50 border border-slate-300 text-xs focus:ring-sky-500 font-medium"></select></div>
+                    <div id="cajaFiltroAsesorCli"><label class="block text-[10px] md:text-xs font-bold text-slate-500 mb-1 uppercase">👤 Asesor</label><select id="filtroAsesorCli" onchange="actualizarFiltrosCascadaCli()" class="w-full p-2.5 rounded-md bg-slate-50 border border-slate-300 text-xs focus:ring-sky-500 font-medium"></select></div>
+                    <div><label class="block text-[10px] md:text-xs font-bold text-slate-500 mb-1 uppercase">📆 Día Visita</label><select id="filtroDiaCli" onchange="renderizarTabClientes()" class="w-full p-2.5 rounded-md bg-sky-50 border border-sky-300 text-xs focus:ring-sky-500 font-bold text-sky-900"></select></div>
+                    <div>
+                        <label class="block text-[10px] md:text-xs font-bold text-emerald-700 mb-1 uppercase">🚦 Estado</label>
+                        <select id="filtroEstadoCli" onchange="renderizarTabClientes()" class="w-full p-2.5 rounded-md bg-emerald-50 border border-emerald-300 text-xs focus:ring-emerald-500 font-bold text-emerald-900">
+                            <option value="TODOS">TODOS</option>
+                            <option value="ACTIVO">🟢 ACTIVOS (Con Compras)</option>
+                            <option value="INACTIVO">🔴 INACTIVOS (En Cero)</option>
+                        </select>
+                    </div>
+                    <div><label class="block text-[10px] md:text-xs font-bold text-slate-500 mb-1 uppercase">🏭 Marca (Venta)</label><select id="filtroProvCli" onchange="renderizarTabClientes()" class="w-full p-2.5 rounded-md bg-slate-50 border border-slate-300 text-xs focus:ring-sky-500 font-medium"></select></div>
+                    <div><label class="block text-[10px] md:text-xs font-bold text-slate-500 mb-1 uppercase">📅 Semana</label><select id="filtroSemCli" onchange="renderizarTabClientes()" class="w-full p-2.5 rounded-md bg-slate-50 border border-slate-300 text-xs focus:ring-sky-500 font-medium"></select></div>
+                </div>
+                <button onclick="limpiarFiltros('clientes')" class="mt-4 w-full bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold py-2.5 rounded-md text-xs md:text-sm transition">Restablecer Filtros</button>
+            </div>
+
+            <div class="text-[10px] text-slate-400 font-bold mb-2 uppercase tracking-wider text-right">💡 Haz clic sobre un cliente para ver su portafolio</div>
+            <div class="bg-white p-4 rounded-lg shadow-sm border border-slate-200">
+                <div class="mb-4 flex justify-between items-end">
+                    <h2 class="text-sm md:text-lg font-bold text-slate-900 uppercase">Cartera de Clientes Mapeada</h2>
+                </div>
+                <div class="hidden md:block overflow-x-auto max-h-[600px] overflow-y-auto">
+                    <table class="min-w-full text-sm text-left text-slate-800 border-collapse relative cursor-pointer">
+                        <thead class="bg-slate-50 text-slate-500 text-xs uppercase font-bold border-y border-slate-200 sticky top-0 shadow-sm z-10">
+                            <tr>
+                                <th class="px-4 py-3">Razón Social / ID</th>
+                                <th class="px-4 py-3">Zona</th>
+                                <th class="px-4 py-3" id="colRutaTablaCli">Ruta (Asesor)</th>
+                                <th class="px-4 py-3 text-center text-sky-700">Día Visita</th>
+                                <th class="px-4 py-3 text-center">Estado</th>
+                                <th class="px-4 py-3 text-right">Cajas</th>
+                                <th class="px-4 py-3 text-right">Total ($)</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tablaTotalClientesPC" class="divide-y divide-slate-100"></tbody>
+                    </table>
+                </div>
+                <div id="contenedorTarjetasMovil" class="md:hidden space-y-3 max-h-[70vh] overflow-y-auto pb-4 cursor-pointer"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        Chart.register(ChartDataLabels);
+        Chart.defaults.plugins.datalabels.display = false; 
+
+        const API_URL = "https://script.google.com/macros/s/AKfycbzi9gsdWrJ62aEnWIBLxHcfcagrNgQY8dMbIrW59mSj1dN3ShgLM4ackTSBk6mH96Gz/exec"; 
+        
+        let ventasGlobalesRaw = []; let indicadoresRaw = []; let carteraRaw = []; let parametrosRaw = [];
+        let graficos = {}; let mapRutas = {}; 
+        
+        let metricaDashboard = 'dolares'; 
+        let pDiasHabiles = 22; let pDiasTranscurridos = 1;
+
+        // AQUÍ PUEDES ACTUALIZAR LAS CONTRASEÑAS PARA QUE APLIQUEN A TODOS
+        const usuariosDefault = {
+            "ADMIN": { pass: "admin123", rol: "SUPER", nombre: "Administrador Global" },
+            "1A": { pass: "1234", rol: "ASESOR", nombre: "Yulimar Cardenas" },
+            "1B": { pass: "1234", rol: "ASESOR", nombre: "Hector Marin" },
+            "1C": { pass: "1234", rol: "ASESOR", nombre: "Santiago Urbina" },
+            "1D": { pass: "1234", rol: "ASESOR", nombre: "Mirian Gil" },
+            "1E": { pass: "1234", rol: "ASESOR", nombre: "Eduardo Zuluaga" },
+            "2A": { pass: "1234", rol: "ASESOR", nombre: "Wilmer Salas" },
+            "2B": { pass: "1234", rol: "ASESOR", nombre: "Elixi Velazco" },
+            "2C": { pass: "1234", rol: "ASESOR", nombre: "Victor Sanchez" },
+            "2D": { pass: "1234", rol: "ASESOR", nombre: "Lisneida Atencio" }
+        };
+
+        if(!localStorage.getItem('dbClavesAsesores')) {
+            localStorage.setItem('dbClavesAsesores', JSON.stringify(usuariosDefault));
+        }
+        let usuariosDB = JSON.parse(localStorage.getItem('dbClavesAsesores'));
+        let usuarioSesion = null;
+
+        window.onload = async () => {
+            try {
+                const response = await fetch(API_URL);
+                const data = await response.json();
+                
+                carteraRaw = data.cartera || [];
+                indicadoresRaw = data.indicadores || [];
+                parametrosRaw = data.parametros || [];
+                
+                ventasGlobalesRaw = (data.ventas || []).map(v => {
+                    let rawFecha = String(v.k || v.K || v.fecha || v.FECHA || v.fechaVenta || 'Sin Fecha');
+                    if(rawFecha.includes('T')) rawFecha = rawFecha.split('T')[0];
+                    
+                    return {
+                        ...v, 
+                        asesorCode: extraerRuta(v.asesor),
+                        fechaFormat: rawFecha, 
+                        producto: v.j || v.J || v.producto || v.PRODUCTO || 'Desconocido'
+                    };
+                });
+                
+                if(ventasGlobalesRaw.length > 0 || carteraRaw.length > 0){
+                    document.getElementById('pantallaCarga').classList.add('hidden');
+                    document.getElementById('pantallaLogin').classList.remove('hidden');
+                } else {
+                    document.getElementById('pantallaCarga').innerHTML = '<div class="text-center"><div class="text-4xl mb-3">⚠️</div><h2 class="text-xl font-bold">No hay datos en la nube.</h2></div>';
+                }
+            } catch (error) {
+                document.getElementById('pantallaCarga').innerHTML = '<div class="text-center"><div class="text-4xl mb-3">❌</div><h2 class="text-xl font-bold">Error de Conexión</h2></div>';
+            }
+        };
+
+        function iniciarSesion() {
+            const userIn = document.getElementById('loginUsuario').value.trim().toUpperCase();
+            const passIn = document.getElementById('loginClave').value;
+            const errorBox = document.getElementById('loginError');
+
+            if (usuariosDB[userIn] && usuariosDB[userIn].pass === passIn) {
+                usuarioSesion = userIn;
+                const datosUsuario = usuariosDB[userIn];
+                
+                document.getElementById('pantallaLogin').classList.add('hidden');
+                document.getElementById('appPrincipal').classList.remove('hidden');
+
+                if (datosUsuario.rol === 'SUPER') {
+                    document.getElementById('lblRutaActiva').innerText = "VISTA GLOBAL (SUPER USUARIO)";
+                    document.getElementById('btnAdmin').classList.remove('hidden');
+                } else {
+                    document.getElementById('lblRutaActiva').innerText = `RUTA: ${userIn} - ${datosUsuario.nombre}`;
+                    
+                    ventasGlobalesRaw = ventasGlobalesRaw.filter(v => v.asesorCode === userIn);
+                    carteraRaw = carteraRaw.filter(c => extraerRuta(c['RUTA'] || c['ASESOR']) === userIn);
+                    indicadoresRaw = indicadoresRaw.filter(i => extraerRuta(obtenerValorColumna(i, ['ASESOR', 'RUTA', 'VENDEDOR'])) === userIn);
+
+                    document.getElementById('cajaSelectorAsesorMetas').classList.add('hidden');
+                    document.getElementById('cajaFiltroAsesorGen').classList.add('hidden');
+                    document.getElementById('cajaFiltroAsesorCli').classList.add('hidden');
+                    document.getElementById('cajaGraficoAsesor').classList.add('hidden');
+                    document.getElementById('colRutaTablaCli').classList.add('hidden');
+                }
+
+                construirMapaRutas();
+                renderizarParametros();
+                
+                llenarSelect('filtroFechaGlobal', obtenerOpcionesUnicas(ventasGlobalesRaw, 'fechaFormat'), 'TODOS');
+
+                inicializarFiltrosGeneral();
+                inicializarFiltrosClientes();
+                renderizarDashboardGeneral();
+                renderizarTabClientes();
+                
+                if (datosUsuario.rol === 'SUPER') {
+                    inicializarSelectAsesores();
+                    renderizarMetas();
+                } else {
+                    const selectMetas = document.getElementById('filtroAsesorMetas');
+                    selectMetas.innerHTML = `<option value="${userIn}" selected>${userIn}</option>`;
+                    renderizarMetas();
+                }
+
+            } else {
+                errorBox.classList.remove('hidden');
+            }
+        }
+
+        function abrirAdmin() {
+            const tbody = document.getElementById('tablaUsuariosAdmin');
+            tbody.innerHTML = '';
+            Object.keys(usuariosDB).sort().forEach(key => {
+                if(key !== 'ADMIN') {
+                    const u = usuariosDB[key];
+                    tbody.innerHTML += `<tr><td class="px-3 py-3 font-bold text-slate-700">${key}</td><td class="px-3 py-3 text-slate-600">${u.nombre}</td><td class="px-3 py-3"><input type="text" id="pass_${key}" value="${u.pass}" class="w-full p-2 border border-slate-300 rounded font-mono text-sm"></td><td class="px-3 py-3 text-center"><button onclick="guardarClave('${key}')" class="bg-emerald-100 text-emerald-700 hover:bg-emerald-200 px-3 py-1.5 rounded font-bold text-xs transition">Guardar</button></td></tr>`;
+                }
+            }); document.getElementById('modalAdmin').classList.remove('hidden');
+        }
+        function cerrarAdmin() { document.getElementById('modalAdmin').classList.add('hidden'); }
+        function guardarClave(codigo) {
+            usuariosDB[codigo].pass = document.getElementById(`pass_${codigo}`).value;
+            localStorage.setItem('dbClavesAsesores', JSON.stringify(usuariosDB)); alert(`Clave actualizada localmente.`);
+        }
+
+        function extraerRuta(str) {
+            if(!str) return 'N/A';
+            const s = String(str).trim().toUpperCase();
+            const match = s.match(/^(\d[A-Z])/); if (match) return match[1];
+            if(s.includes('-')) return s.split('-')[0].trim(); return s;
+        }
+
+        function construirMapaRutas() {
+            ventasGlobalesRaw.forEach(v => { if (v.asesorCode !== 'N/A') mapRutas[v.asesorCode] = v.asesor; });
+            indicadoresRaw.forEach(i => {
+                const raw = i['ASESOR'] || i['RUTA'] || i['VENDEDOR'] || '';
+                const code = extraerRuta(raw);
+                if (code !== 'N/A' && !mapRutas[code] && raw) mapRutas[code] = raw;
+            });
+        }
+
+        const obtenerValorColumna = (obj, keywords) => {
+            const keys = Object.keys(obj);
+            const foundKey = keys.find(k => keywords.some(kw => k.toUpperCase().includes(kw.toUpperCase())));
+            return foundKey ? obj[foundKey] : null;
+        };
+
+        function obtenerOpcionesUnicas(array, key) { return ['TODOS', ...new Set(array.map(item => item[key]).filter(Boolean))].sort(); }
+        
+        function llenarSelectAsesores(id, opcionesCodes, valorActual) {
+            const select = document.getElementById(id); if(!select) return;
+            select.innerHTML = '<option value="TODOS">TODOS</option>';
+            opcionesCodes.filter(op => op !== 'TODOS').sort().forEach(code => {
+                const option = document.createElement('option'); option.value = code; option.text = mapRutas[code] || code;
+                if (code === valorActual) option.selected = true; select.appendChild(option);
+            });
+            if (valorActual !== 'TODOS' && !opcionesCodes.includes(valorActual)) select.value = 'TODOS';
+        }
+
+        function llenarSelect(id, opciones, valorActual) {
+            const select = document.getElementById(id); if(!select) return;
+            select.innerHTML = '';
+            opciones.forEach(op => {
+                const option = document.createElement('option'); option.value = op; option.text = op;
+                if(op === valorActual) option.selected = true; select.appendChild(option);
+            });
+            if (valorActual !== 'TODOS' && !opciones.includes(valorActual)) select.value = 'TODOS';
+        }
+
+        function cambiarPestaña(tab) {
+            ['tabObjetivos', 'tabGeneral', 'tabClientes'].forEach(t => document.getElementById(t).classList.add('hidden'));
+            const baseClass = "flex-1 py-2.5 px-2 bg-slate-200 text-slate-700 hover:bg-slate-300 font-bold rounded-lg transition tracking-wide text-[10px] md:text-sm text-center shadow-sm";
+            ['btnTabObjetivos', 'btnTabGeneral', 'btnTabClientes'].forEach(b => document.getElementById(b).className = baseClass);
+            const btnActive = "flex-1 py-2.5 px-2 bg-slate-900 text-white font-bold rounded-lg transition tracking-wide text-[10px] md:text-sm text-center shadow-md border-b-4 border-emerald-500";
+            
+            if(tab === 'objetivos') { document.getElementById('tabObjetivos').classList.remove('hidden'); document.getElementById('btnTabObjetivos').className = btnActive; } 
+            else if(tab === 'general') { document.getElementById('tabGeneral').classList.remove('hidden'); document.getElementById('btnTabGeneral').className = btnActive; renderizarDashboardGeneral(); } 
+            else if(tab === 'clientes') { document.getElementById('tabClientes').classList.remove('hidden'); document.getElementById('btnTabClientes').className = btnActive; renderizarTabClientes(); }
+        }
+
+        function aplicarFiltroFechaGlobal() {
+            renderizarMetas(); renderizarDashboardGeneral(); renderizarTabClientes();
+        }
+
+        function inicializarFiltrosGeneral() { 
+            llenarSelect('filtroZona', obtenerOpcionesUnicas(ventasGlobalesRaw, 'zona'), 'TODOS'); 
+            llenarSelectAsesores('filtroAsesor', obtenerOpcionesUnicas(ventasGlobalesRaw, 'asesorCode'), 'TODOS'); 
+            llenarSelect('filtroProveedor', obtenerOpcionesUnicas(ventasGlobalesRaw, 'proveedor'), 'TODOS'); 
+            llenarSelect('filtroSemana', obtenerOpcionesUnicas(ventasGlobalesRaw, 'semana'), 'TODOS'); 
+        }
+
+        function actualizarFiltrosCascada() {
+            const fZona = document.getElementById('filtroZona').value; const fAses = document.getElementById('filtroAsesor').value; 
+            const validAsesores = fZona === 'TODOS' ? ventasGlobalesRaw : ventasGlobalesRaw.filter(v => v.zona === fZona);
+            llenarSelectAsesores('filtroAsesor', obtenerOpcionesUnicas(validAsesores, 'asesorCode'), fAses);
+            const validZonas = fAses === 'TODOS' ? ventasGlobalesRaw : ventasGlobalesRaw.filter(v => v.asesorCode === fAses);
+            llenarSelect('filtroZona', obtenerOpcionesUnicas(validZonas, 'zona'), fZona);
+            renderizarDashboardGeneral();
+        }
+
+        function inicializarFiltrosClientes() { 
+            let zonas = new Set(), asesores = new Set(), dias = new Set();
+            ventasGlobalesRaw.forEach(v => { if(v.zona) zonas.add(v.zona); if(v.asesorCode) asesores.add(v.asesorCode); if(v.diaVisita) dias.add(v.diaVisita); });
+            carteraRaw.forEach(c => { 
+                if(c['ZONA']) zonas.add(c['ZONA'].toString().toUpperCase()); 
+                const code = extraerRuta(c['RUTA'] || c['ASESOR']); if(code !== 'N/A') asesores.add(code); 
+                if(c['DIA'] || c['DIA VISITA']) dias.add((c['DIA'] || c['DIA VISITA']).toString().toUpperCase()); 
+            });
+            llenarSelect('filtroZonaCli', ['TODOS', ...Array.from(zonas)].sort(), 'TODOS');
+            llenarSelectAsesores('filtroAsesorCli', ['TODOS', ...Array.from(asesores)].sort(), 'TODOS');
+            llenarSelect('filtroDiaCli', ['TODOS', ...Array.from(dias)].sort(), 'TODOS');
+            llenarSelect('filtroProvCli', obtenerOpcionesUnicas(ventasGlobalesRaw, 'proveedor'), 'TODOS'); 
+            llenarSelect('filtroSemCli', obtenerOpcionesUnicas(ventasGlobalesRaw, 'semana'), 'TODOS'); 
+        }
+
+        function actualizarFiltrosCascadaCli() {
+            const fZona = document.getElementById('filtroZonaCli').value; const fAses = document.getElementById('filtroAsesorCli').value; 
+            const datosCombinados = [...ventasGlobalesRaw, ...carteraRaw.map(c => ({zona: c['ZONA']||'', asesorCode: extraerRuta(c['RUTA']||c['ASESOR'])}))];
+            const dZ = datosCombinados.filter(v => fZona === 'TODOS' || v.zona === fZona);
+            llenarSelectAsesores('filtroAsesorCli', obtenerOpcionesUnicas(dZ, 'asesorCode'), fAses);
+            const dA = datosCombinados.filter(v => fAses === 'TODOS' || v.asesorCode === fAses);
+            llenarSelect('filtroZonaCli', obtenerOpcionesUnicas(dA, 'zona'), fZona);
+            renderizarTabClientes();
+        }
+
+        function limpiarFiltros(pestana) { 
+            document.getElementById('filtroFechaGlobal').value = 'TODOS';
+            if(pestana === 'general') { 
+                ['filtroZona', 'filtroProveedor', 'filtroAsesor', 'filtroSemana'].forEach(id => document.getElementById(id).value = 'TODOS'); 
+                inicializarFiltrosGeneral(); renderizarDashboardGeneral(); 
+            } else { 
+                ['filtroZonaCli', 'filtroProvCli', 'filtroAsesorCli', 'filtroSemCli', 'filtroDiaCli', 'filtroEstadoCli'].forEach(id => document.getElementById(id).value = 'TODOS'); 
+                inicializarFiltrosClientes(); renderizarTabClientes(); 
+            } 
+        }
+
+        function renderizarParametros() {
+            if (parametrosRaw && parametrosRaw.length > 0) {
+                const p = parametrosRaw[0]; pDiasHabiles = parseInt(p.habiles) || 22; pDiasTranscurridos = parseInt(p.transcurridos) || 10;
+                const avance = Math.round((pDiasTranscurridos / pDiasHabiles) * 100);
+                document.getElementById('contenedorParametros').innerHTML = `
+                    <div class="bg-indigo-600 text-white p-4 md:p-6 rounded-xl shadow-md mb-6 flex justify-between items-center relative overflow-hidden">
+                        <div class="absolute -right-4 -top-4 bg-indigo-500 opacity-50 w-24 h-24 rounded-full blur-xl"></div>
+                        <div class="z-10"><p class="text-[10px] md:text-xs uppercase tracking-wider text-indigo-200 font-bold mb-1">Avance del Mes</p><div class="flex items-baseline gap-1"><span class="text-3xl md:text-4xl font-black">${avance}%</span></div></div>
+                        <div class="z-10 text-right"><div class="bg-indigo-700/50 px-3 py-2 rounded-lg border border-indigo-500/30 backdrop-blur-sm"><p class="text-[10px] md:text-xs text-indigo-100 font-medium">Hábiles: <span class="text-white font-bold text-sm ml-1">${pDiasHabiles}</span></p><p class="text-[10px] md:text-xs text-indigo-100 font-medium mt-0.5">Transcurridos: <span class="text-white font-bold text-sm ml-1">${pDiasTranscurridos}</span></p></div></div>
+                    </div>`;
+            }
+        }
+
+        function inicializarSelectAsesores() {
+            const asesoresMetas = indicadoresRaw.map(i => extraerRuta(obtenerValorColumna(i, ['ASESOR', 'RUTA', 'VENDEDOR']))).filter(c => c !== 'N/A');
+            const asesoresVentas = ventasGlobalesRaw.map(v => v.asesorCode).filter(c => c !== 'N/A');
+            const codigosUnicos = ['SELECCIONAR...', 'VISION GLOBAL', ...new Set([...asesoresMetas, ...asesoresVentas])].sort();
+            const select = document.getElementById('filtroAsesorMetas');
+            select.innerHTML = '';
+            codigosUnicos.forEach(code => { 
+                const opt = document.createElement('option'); opt.value = code; opt.text = (code === 'SELECCIONAR...' || code === 'VISION GLOBAL') ? code : (mapRutas[code] || code); select.appendChild(opt); 
+            });
+        }
+
+        function renderizarMetas() {
+            const codigoAsesor = document.getElementById('filtroAsesorMetas').value;
+            const filtroF = document.getElementById('filtroFechaGlobal').value;
+            const contenedor = document.getElementById('contenedorMetas');
+            const contGraficos = document.getElementById('contenedorGraficosMetas');
+
+            if(codigoAsesor === 'SELECCIONAR...' || !codigoAsesor) {
+                contenedor.innerHTML = '<div class="bg-white p-6 rounded-lg border border-slate-200 text-center text-slate-500 font-bold col-span-full shadow-sm flex flex-col items-center"><span class="text-3xl mb-2">👆</span>Selecciona una ruta o Visión Global arriba.</div>';
+                contGraficos.classList.add('hidden'); return;
+            }
+
+            let metaDolar = 0, metaCartera = 0, metaEfectividad = 0, metaParmalat = 0, metaIsola = 0, metaPaveca = 0, metaComp = 0;
+            const esGlobal = (codigoAsesor === 'VISION GLOBAL');
+
+            if (esGlobal) {
+                indicadoresRaw.forEach(row => {
+                    metaDolar += parseFloat(obtenerValorColumna(row, ['DOLAR_VENDIDO', 'DOLAR', 'META VENTA'])) || 0;
+                    metaCartera += parseFloat(obtenerValorColumna(row, ['CARTERA', 'CLIENTES'])) || 0;
+                    metaEfectividad += parseFloat(obtenerValorColumna(row, ['EFECTIVIDAD'])) || 0;
+                    metaParmalat += parseFloat(obtenerValorColumna(row, ['PARMALAT', 'CAJAS_PARMALAT'])) || 0;
+                    metaIsola += parseFloat(obtenerValorColumna(row, ['ISOLA', 'CAJAS_ISOLA'])) || 0;
+                    metaPaveca += parseFloat(obtenerValorColumna(row, ['PAVECA', 'BULTOS_PAVECA'])) || 0;
+                    metaComp += parseFloat(obtenerValorColumna(row, ['COMP', 'VENTAS_COMP', 'OTRAS'])) || 0;
+                });
+            } else {
+                const rutaCode = extraerRuta(codigoAsesor);
+                const rowMeta = indicadoresRaw.find(i => extraerRuta(obtenerValorColumna(i, ['ASESOR', 'RUTA', 'VENDEDOR'])) === rutaCode) || {};
+                metaDolar = parseFloat(obtenerValorColumna(rowMeta, ['DOLAR_VENDIDO', 'DOLAR', 'META VENTA'])) || 0;
+                metaCartera = parseFloat(obtenerValorColumna(rowMeta, ['CARTERA', 'CLIENTES'])) || 0;
+                metaEfectividad = parseFloat(obtenerValorColumna(rowMeta, ['EFECTIVIDAD'])) || 0;
+                metaParmalat = parseFloat(obtenerValorColumna(rowMeta, ['PARMALAT', 'CAJAS_PARMALAT'])) || 0;
+                metaIsola = parseFloat(obtenerValorColumna(rowMeta, ['ISOLA', 'CAJAS_ISOLA'])) || 0;
+                metaPaveca = parseFloat(obtenerValorColumna(rowMeta, ['PAVECA', 'BULTOS_PAVECA'])) || 0;
+                metaComp = parseFloat(obtenerValorColumna(rowMeta, ['COMP', 'VENTAS_COMP', 'OTRAS'])) || 0;
+            }
+
+            let real = { cartera: new Set(), efectividad: new Set(), parmalat: 0, isola: 0, paveca: 0, comp: 0, dolar: 0 };
+            
+            const ventasAsesor = ventasGlobalesRaw.filter(v => 
+                (esGlobal || v.asesorCode === extraerRuta(codigoAsesor)) && 
+                (filtroF === 'TODOS' || v.fechaFormat === filtroF)
+            );
+
+            ventasAsesor.forEach(v => {
+                const prov = (v.proveedor || "").toUpperCase(); const cajas = parseFloat(v.cajas) || 0; const dolares = parseFloat(v.dolares) || 0;
+                if (cajas > 0 || dolares > 0) { 
+                    real.cartera.add(v.clienteId); 
+                    if(v.semana && v.clienteId) real.efectividad.add(`${v.clienteId}-${v.semana}`); 
+                }
+                real.dolar += dolares;
+                if (prov.includes('PARMALAT') || prov.includes('INDULAC')) real.parmalat += cajas;
+                else if (prov.includes('ISOLA')) real.isola += cajas; 
+                else if (prov.includes('PAVECA')) real.paveca += cajas; 
+                else real.comp += cajas;
+            });
+
+            const kpis = [
+                { id: "dolar", titulo: "Venta Dólares ($)", meta: metaDolar, real: real.dolar, prefijo: "$" },
+                { id: "efectividad", titulo: "Efectividad (Hits Sem)", meta: metaEfectividad, real: real.efectividad.size, prefijo: "" },
+                { id: "cobertura", titulo: "Cobertura (Clientes)", meta: metaCartera, real: real.cartera.size, prefijo: "" },
+                { id: "parmalat", titulo: "Cajas Parmalat", meta: metaParmalat, real: real.parmalat, prefijo: "" },
+                { id: "isola", titulo: "Cajas Isola", meta: metaIsola, real: real.isola, prefijo: "" },
+                { id: "paveca", titulo: "Bultos Paveca", meta: metaPaveca, real: real.paveca, prefijo: "" },
+                { id: "otras", titulo: "Otras Marcas", meta: metaComp, real: real.comp, prefijo: "" }
+            ];
+
+            let html = ''; let tieneMetas = false;
+            kpis.forEach(kpi => {
+                if(kpi.meta > 0 || kpi.real > 0) { 
+                    tieneMetas = true; let porcentaje = kpi.meta > 0 ? (kpi.real / kpi.meta) * 100 : (kpi.real > 0 ? 100 : 0);
+                    let colorBarra = porcentaje >= 100 ? 'bg-emerald-500' : (porcentaje >= 75 ? 'bg-blue-500' : (porcentaje >= 50 ? 'bg-amber-500' : 'bg-red-500'));
+                    let anchoBarra = porcentaje > 100 ? 100 : porcentaje;
+
+                    html += `
+                        <div onclick="abrirModalObjetivo('${kpi.id}', '${kpi.titulo}', '${codigoAsesor}')" class="bg-white p-4 rounded-lg shadow-sm border border-slate-200 cursor-pointer hover:bg-slate-50 hover:shadow-md transition">
+                            <div class="flex justify-between items-end mb-2">
+                                <div>
+                                    <h3 class="text-[11px] md:text-xs font-bold text-slate-500 uppercase tracking-wider">${kpi.titulo}</h3>
+                                    <span class="text-lg md:text-xl font-black text-slate-900">${kpi.prefijo}${kpi.real.toLocaleString('en-US', {maximumFractionDigits:0})}</span>
+                                    <span class="text-[10px] md:text-xs text-slate-400 font-medium ml-1">/ ${kpi.prefijo}${kpi.meta.toLocaleString('en-US', {maximumFractionDigits:0})}</span>
+                                </div>
+                                <div class="text-right">
+                                    <span class="text-sm md:text-lg font-bold ${porcentaje >= 100 ? 'text-emerald-600' : 'text-slate-700'}">${porcentaje.toFixed(1)}%</span>
+                                </div>
+                            </div>
+                            <div class="w-full bg-slate-100 rounded-full h-3 mb-1 overflow-hidden shadow-inner">
+                                <div class="${colorBarra} h-3 rounded-full transition-all duration-1000" style="width: ${anchoBarra}%"></div>
+                            </div>
+                        </div>`;
+                }
+            });
+
+            if(!tieneMetas) {
+                html = '<div class="col-span-full text-center p-6 bg-white border border-slate-200 rounded-lg text-slate-500 font-bold shadow-sm">No hay cuotas asignadas ni ventas registradas.</div>';
+                contGraficos.classList.add('hidden');
+            } else {
+                contGraficos.classList.remove('hidden');
+                const faltanteDolar = metaDolar > real.dolar ? metaDolar - real.dolar : 0;
+                instanciarDona('cg_obj_dolar', ['Logrado ($)', 'Faltante ($)'], [real.dolar, faltanteDolar], ['#10b981', '#e2e8f0']);
+                instanciarBarraAgrupada('cg_obj_marcas', ['Parmalat', 'Isola', 'Paveca', 'Otras'], [real.parmalat, real.isola, real.paveca, real.comp], [metaParmalat, metaIsola, metaPaveca, metaComp]);
+            }
+            contenedor.innerHTML = html;
+        }
+
+        // FUNCIONES MODALES DETALLES OBJETIVOS Y CARTERA
+        function abrirModalObjetivo(tipoId, titulo, asesorVal) {
+            document.getElementById('modalDetallesTitulo').innerText = `DETALLE: ${titulo}`;
+            const filtroF = document.getElementById('filtroFechaGlobal').value;
+            const esGlobal = (asesorVal === 'VISION GLOBAL');
+            
+            let dataFiltrada = ventasGlobalesRaw.filter(v => (esGlobal || v.asesorCode === extraerRuta(asesorVal)) && (filtroF === 'TODOS' || v.fechaFormat === filtroF));
+            
+            let htmlContenido = '';
+
+            if(tipoId === 'cobertura') {
+                let clientesActivados = new Set(dataFiltrada.filter(v => parseFloat(v.dolares)>0 || parseFloat(v.cajas)>0).map(v => String(v.clienteId).trim().toUpperCase()));
+                let carteraValida = carteraRaw;
+                if(!esGlobal) carteraValida = carteraRaw.filter(c => extraerRuta(c['RUTA'] || c['ASESOR']) === extraerRuta(asesorVal));
+
+                let faltantes = carteraValida.filter(c => !clientesActivados.has(String(c['CODIGO'] || c['COD CLIENTE'] || c['CLIENTE']).trim().toUpperCase()));
+                
+                htmlContenido = `
+                    <p class="text-sm text-slate-500 mb-3 font-bold">Clientes que faltan por activar: <span class="text-red-500">${faltantes.length}</span></p>
+                    <table class="min-w-full text-xs text-left border-collapse">
+                        <thead class="bg-slate-100 text-slate-600 uppercase font-bold sticky top-0 shadow-sm">
+                            <tr><th class="px-3 py-2">Cliente / ID</th><th class="px-3 py-2">Zona</th></tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-100">
+                            ${faltantes.map(f => `<tr><td class="px-3 py-2 font-bold">${f['NOMBRE'] || f['NOMBRE CLIENTE'] || 'S/N'}<br><span class="text-[10px] text-slate-400 font-mono">${f['CODIGO'] || f['COD CLIENTE']}</span></td><td class="px-3 py-2 text-slate-600">${f['ZONA']||'S/Z'}</td></tr>`).join('')}
+                        </tbody>
+                    </table>`;
+
+            } else if (tipoId === 'efectividad') {
+                let hitsSemanales = {};
+                dataFiltrada.forEach(v => {
+                    const sem = v.semana || 'Sin Semana';
+                    if(!hitsSemanales[sem]) hitsSemanales[sem] = new Set();
+                    if(parseFloat(v.dolares)>0 || parseFloat(v.cajas)>0) hitsSemanales[sem].add(v.clienteId);
+                });
+                let htmlRows = Object.keys(hitsSemanales).sort().map(sem => `<tr><td class="px-3 py-2 font-bold text-slate-800">${sem}</td><td class="px-3 py-2 text-center text-emerald-600 font-black text-lg">${hitsSemanales[sem].size}</td></tr>`).join('');
+                htmlContenido = `
+                    <p class="text-sm text-slate-500 mb-3 font-bold">Activaciones consolidadas por semana</p>
+                    <table class="min-w-full text-sm text-left border-collapse"><thead class="bg-slate-100 text-slate-600 uppercase font-bold"><tr><th class="px-3 py-2">Semana</th><th class="px-3 py-2 text-center">Clientes Activados</th></tr></thead><tbody class="divide-y divide-slate-100">${htmlRows}</tbody></table>`;
+            } else {
+                let agrupado = {};
+                dataFiltrada.forEach(v => {
+                    let prov = (v.proveedor||'').toUpperCase();
+                    let entra = false;
+                    if(tipoId === 'dolar') entra = true;
+                    else if (tipoId === 'parmalat' && (prov.includes('PARMALAT')||prov.includes('INDULAC'))) entra = true;
+                    else if (tipoId === 'isola' && prov.includes('ISOLA')) entra = true;
+                    else if (tipoId === 'paveca' && prov.includes('PAVECA')) entra = true;
+                    else if (tipoId === 'otras' && !prov.includes('PARMALAT') && !prov.includes('INDULAC') && !prov.includes('ISOLA') && !prov.includes('PAVECA')) entra = true;
+
+                    if(entra) {
+                        const sem = v.semana || 'Sin Semana';
+                        if(!agrupado[sem]) agrupado[sem] = { dolares:0, cajas:0 };
+                        agrupado[sem].dolares += parseFloat(v.dolares)||0;
+                        agrupado[sem].cajas += parseFloat(v.cajas)||0;
+                    }
+                });
+
+                let htmlRows = Object.keys(agrupado).sort().map(sem => `<tr><td class="px-3 py-2 font-bold text-slate-800">${sem}</td><td class="px-3 py-2 text-right font-medium">${Math.round(agrupado[sem].cajas).toLocaleString()}</td><td class="px-3 py-2 text-right text-emerald-600 font-black">$${agrupado[sem].dolares.toLocaleString('en-US',{minimumFractionDigits:1})}</td></tr>`).join('');
+                htmlContenido = `
+                    <table class="min-w-full text-sm text-left border-collapse"><thead class="bg-slate-100 text-slate-600 uppercase font-bold"><tr><th class="px-3 py-2">Semana</th><th class="px-3 py-2 text-right">Cajas</th><th class="px-3 py-2 text-right">Monto ($)</th></tr></thead><tbody class="divide-y divide-slate-100">${htmlRows}</tbody></table>`;
+            }
+
+            document.getElementById('modalDetallesContenido').innerHTML = htmlContenido;
+            document.getElementById('modalDetalles').classList.remove('hidden');
+        }
+
+        function abrirDetalleClientePortafolio(clienteId, nomCliente) {
+            document.getElementById('modalDetallesTitulo').innerText = `TOP 5 PORTAFOLIOS - ${nomCliente}`;
+            const filtroF = document.getElementById('filtroFechaGlobal').value;
+            
+            let idBuscado = String(clienteId).trim().toUpperCase();
+            let dataCli = ventasGlobalesRaw.filter(v => String(v.clienteId).trim().toUpperCase() === idBuscado && (filtroF === 'TODOS' || v.fechaFormat === filtroF));
+            
+            let provAg = {};
+            dataCli.forEach(v => {
+                let p = v.proveedor || 'OTRO';
+                if(!provAg[p]) provAg[p] = { dolares:0, cajas:0 };
+                provAg[p].dolares += parseFloat(v.dolares)||0;
+                provAg[p].cajas += parseFloat(v.cajas)||0;
+            });
+
+            let top5 = Object.entries(provAg).map(([p, vals]) => ({prov: p, dolares: vals.dolares, cajas: vals.cajas})).sort((a,b) => b.dolares - a.dolares).slice(0, 5);
+
+            let htmlRows = top5.map((t, idx) => `<tr><td class="px-3 py-2 font-bold text-slate-500">${idx+1}</td><td class="px-3 py-2 font-bold text-slate-800">${t.prov}</td><td class="px-3 py-2 text-right">${Math.round(t.cajas).toLocaleString()}</td><td class="px-3 py-2 text-right text-emerald-600 font-black">$${t.dolares.toLocaleString('en-US',{maximumFractionDigits:1})}</td></tr>`).join('');
+            
+            if(top5.length === 0) htmlRows = `<tr><td colspan="4" class="text-center py-4 text-slate-500">No hay ventas registradas</td></tr>`;
+            
+            document.getElementById('modalDetallesContenido').innerHTML = `
+                <table class="min-w-full text-sm text-left border-collapse"><thead class="bg-slate-100 text-slate-600 uppercase font-bold"><tr><th class="px-3 py-2">#</th><th class="px-3 py-2">Marca/Proveedor</th><th class="px-3 py-2 text-right">Cajas</th><th class="px-3 py-2 text-right">Monto ($)</th></tr></thead><tbody class="divide-y divide-slate-100">${htmlRows}</tbody></table>
+            `;
+            document.getElementById('modalDetalles').classList.remove('hidden');
+        }
+
+        function cerrarModalDetalles() {
+            document.getElementById('modalDetalles').classList.add('hidden');
+        }
+
+        function instanciarDona(ctxId, labels, dataObj, colors) {
+            const ctx = document.getElementById(ctxId).getContext('2d'); if(graficos[ctxId]) graficos[ctxId].destroy();
+            graficos[ctxId] = new Chart(ctx, { type: 'doughnut', data: { labels: labels, datasets: [{ data: dataObj, backgroundColor: colors, borderWidth: 0 }] }, options: { responsive: true, maintainAspectRatio: false, cutout: '75%', plugins: { legend: { display: false } } } });
+        }
+
+        function instanciarBarraAgrupada(ctxId, labels, dataReal, dataMeta) {
+            const ctx = document.getElementById(ctxId).getContext('2d'); if(graficos[ctxId]) graficos[ctxId].destroy();
+            graficos[ctxId] = new Chart(ctx, { type: 'bar', data: { labels: labels, datasets: [{ label: 'Real', data: dataReal, backgroundColor: '#3b82f6', borderRadius: 4 }, { label: 'Meta', data: dataMeta, backgroundColor: '#cbd5e1', borderRadius: 4 }] }, options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { x: { grid: { display: false } } } } });
+        }
+
+        function instanciarGrafico(ctxId, tipo, labels, dataObj, colorHex) {
+            const el = document.getElementById(ctxId); if(!el) return;
+            const ctx = el.getContext('2d'); if(graficos[ctxId]) graficos[ctxId].destroy();
+            
+            let prefijo = metricaDashboard === 'dolares' ? '$' : '';
+            graficos[ctxId] = new Chart(ctx, { type: tipo, data: { labels: labels, datasets: [{ label: metricaDashboard.toUpperCase(), data: dataObj, backgroundColor: colorHex, borderRadius: tipo === 'bar' ? 4 : 0 }] }, options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, ticks: { callback: function(value) { return prefijo + (value >= 1000 ? (value/1000).toFixed(1) + 'k' : value); } } } } } });
+        }
+
+        function instanciarGraficoDoble(ctxId, labels, dataDolares, dataCajas) {
+            const el = document.getElementById(ctxId); if(!el) return;
+            const ctx = el.getContext('2d'); if(graficos[ctxId]) graficos[ctxId].destroy();
+            graficos[ctxId] = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: labels,
+                    datasets: [
+                        { label: 'Dólares ($)', data: dataDolares, backgroundColor: '#10b981', yAxisID: 'y', borderRadius: 4 },
+                        { label: 'Cajas', data: dataCajas, backgroundColor: '#6366f1', yAxisID: 'y1', borderRadius: 4 }
+                    ]
+                },
+                options: {
+                    responsive: true, maintainAspectRatio: false,
+                    plugins: { legend: { position: 'top', labels: { boxWidth: 12 } } },
+                    scales: {
+                        x: { grid: { display: false } },
+                        y: { type: 'linear', display: true, position: 'left', title: {display: true, text: 'Dólares'}, ticks: { callback: function(v){ return '$'+v; } } },
+                        y1: { type: 'linear', display: true, position: 'right', grid: { drawOnChartArea: false }, title: {display: true, text: 'Cajas'} }
+                    }
+                }
+            });
+        }
+
+        function agruparTop(data, keyCol, sortCol = 'dolares', topN = 10) {
+            let ag = {}; data.forEach(d => { const k = d[keyCol] || 'N/A'; if(!ag[k]) ag[k] = { dolares: 0, cajas: 0 }; ag[k].dolares += d.dolares; ag[k].cajas += d.cajas; });
+            return Object.entries(ag).map(([label, vals]) => ({ label, dolares: vals.dolares, cajas: vals.cajas })).sort((a,b) => b[sortCol] - a[sortCol]).slice(0, topN);
+        }
+
+        function cambiarMetricaGeneral(tipo) {
+            metricaDashboard = tipo;
+            const btnDol = document.getElementById('btnToggleDol'); const btnCaj = document.getElementById('btnToggleCaj');
+            if(tipo === 'dolares') {
+                btnDol.className = "px-5 py-1.5 text-xs font-black rounded-md bg-white shadow-sm text-emerald-700 transition";
+                btnCaj.className = "px-5 py-1.5 text-xs font-black rounded-md text-slate-500 hover:text-slate-800 transition";
+            } else {
+                btnCaj.className = "px-5 py-1.5 text-xs font-black rounded-md bg-white shadow-sm text-indigo-700 transition";
+                btnDol.className = "px-5 py-1.5 text-xs font-black rounded-md text-slate-500 hover:text-slate-800 transition";
+            }
+            renderizarDashboardGeneral();
+        }
+
+        function renderizarDashboardGeneral() {
+            if(ventasGlobalesRaw.length === 0) return;
+            const fZona = document.getElementById('filtroZona').value; const fProv = document.getElementById('filtroProveedor').value; const fAses = document.getElementById('filtroAsesor') ? document.getElementById('filtroAsesor').value : 'TODOS'; const fSem = document.getElementById('filtroSemana').value;
+            const fFec = document.getElementById('filtroFechaGlobal').value;
+
+            const datosFiltrados = ventasGlobalesRaw.filter(v => 
+                (fZona === 'TODOS' || v.zona === fZona) && 
+                (fProv === 'TODOS' || v.proveedor === fProv) && 
+                (fAses === 'TODOS' || v.asesorCode === fAses) && 
+                (fSem === 'TODOS' || v.semana === fSem) &&
+                (fFec === 'TODOS' || v.fechaFormat === fFec)
+            );
+            
+            let sumCajas = 0; let sumDolares = 0; const clientesUnicos = new Set();
+            datosFiltrados.forEach(d => { sumCajas += parseFloat(d.cajas) || 0; sumDolares += parseFloat(d.dolares) || 0; if((parseFloat(d.cajas)>0 || parseFloat(d.dolares)>0) && d.clienteId) clientesUnicos.add(d.clienteId); });
+            document.getElementById('kpiDolares').innerText = '$' + sumDolares.toLocaleString('en-US', {maximumFractionDigits:0}); document.getElementById('kpiCajas').innerText = sumCajas.toLocaleString('en-US', {maximumFractionDigits:0}); document.getElementById('kpiClientes').innerText = clientesUnicos.size; document.getElementById('kpiTicket').innerText = clientesUnicos.size > 0 ? '$' + (sumDolares / clientesUnicos.size).toLocaleString('en-US', {maximumFractionDigits:1}) : '$0';
+
+            const cM = metricaDashboard; 
+
+            const topTendencia = agruparTop(datosFiltrados, 'semana', cM, 12).sort((a,b) => a.label.localeCompare(b.label)); 
+            instanciarGrafico('cg_tendencia', 'line', topTendencia.map(x=>x.label), topTendencia.map(x=>x[cM]), '#10b981');
+            
+            const topZona = agruparTop(datosFiltrados, 'zona', cM, 5); instanciarGrafico('cg_zona', 'bar', topZona.map(x=>x.label.substring(0, 15)), topZona.map(x=>x[cM]), '#1e3a8a');
+            const topProv = agruparTop(datosFiltrados, 'proveedor', cM, 5); instanciarGrafico('cg_proveedor', 'bar', topProv.map(x=>x.label.substring(0, 15)), topProv.map(x=>x[cM]), '#10b981');
+            
+            if(document.getElementById('cg_asesor') && !document.getElementById('cajaGraficoAsesor').classList.contains('hidden')) {
+                const topAsesorObj = agruparTop(datosFiltrados, 'asesorCode', cM, 5); const labelAsesores = topAsesorObj.map(x => (mapRutas[x.label] || x.label).split('-')[1]?.trim() || x.label); instanciarGrafico('cg_asesor', 'bar', labelAsesores, topAsesorObj.map(x=>x[cM]), '#f59e0b');
+            }
+            
+            const dataSemanal = agruparTop(datosFiltrados, 'semana', 'dolares', 12).sort((a,b) => a.label.localeCompare(b.label));
+            instanciarGraficoDoble('cg_semanal_doble', dataSemanal.map(x=>x.label), dataSemanal.map(x=>x.dolares), dataSemanal.map(x=>x.cajas));
+
+            const cliAg = {}; datosFiltrados.forEach(v => { const id = v.clienteNombre + '|' + v.zona; if(!cliAg[id]) cliAg[id] = { dolares:0, cajas:0 }; cliAg[id].dolares += v.dolares; cliAg[id].cajas += v.cajas; });
+            const topClientesArr = Object.entries(cliAg).map(([k, v]) => ({ info: k.split('|'), dolares: v.dolares, cajas: v.cajas })).sort((a,b) => b[cM] - a[cM]).slice(0, 20);
+            
+            let htmlPC = ''; topClientesArr.forEach((c, idx) => { htmlPC += `<tr class="border-b border-slate-100 hover:bg-slate-50"><td class="px-4 py-2 font-bold">${idx+1}</td><td class="px-4 py-2 font-bold text-slate-900">${c.info[0]}</td><td class="px-4 py-2 text-slate-500">${c.info[1]}</td><td class="px-4 py-2 text-right">${Math.round(c.cajas).toLocaleString()}</td><td class="px-4 py-2 text-right font-black text-emerald-600">$${c.dolares.toLocaleString('en-US', {maximumFractionDigits:1})}</td></tr>`; }); document.getElementById('tablaTopClientes').innerHTML = htmlPC;
+        }
+
+        function renderizarTabClientes() {
+            const fZona = document.getElementById('filtroZonaCli').value; const fProv = document.getElementById('filtroProvCli').value; const fAses = document.getElementById('filtroAsesorCli') ? document.getElementById('filtroAsesorCli').value : 'TODOS'; const fSem = document.getElementById('filtroSemCli').value; const fDia = document.getElementById('filtroDiaCli').value; const fEstado = document.getElementById('filtroEstadoCli').value;
+            const fFec = document.getElementById('filtroFechaGlobal').value;
+
+            const ventasFiltradas = ventasGlobalesRaw.filter(v => 
+                (fProv === 'TODOS' || v.proveedor === fProv) && 
+                (fSem === 'TODOS' || v.semana === fSem) &&
+                (fFec === 'TODOS' || v.fechaFormat === fFec)
+            );
+            
+            const ventasPorCliente = {}; ventasFiltradas.forEach(v => { const id = String(v.clienteId).trim().toUpperCase(); if(!ventasPorCliente[id]) { ventasPorCliente[id] = { cajas:0, dolares:0 }; } ventasPorCliente[id].cajas += parseFloat(v.cajas) || 0; ventasPorCliente[id].dolares += parseFloat(v.dolares) || 0; });
+            const clientesUnificados = {};
+
+            carteraRaw.forEach(c => { const id = String(c['CODIGO'] || c['COD CLIENTE'] || c['CLIENTE'] || 'S/ID').trim().toUpperCase(); const code = extraerRuta(c['RUTA'] || c['ASESOR']); clientesUnificados[id] = { id: id, nombre: c['NOMBRE'] || c['NOMBRE CLIENTE'] || c['RAZON SOCIAL'] || id, asesorCode: code, zona: (c['ZONA'] || 'S/Z').toString().toUpperCase(), dia: (c['DIAVISITA'] || c['DIA VISITA'] || c['DIA'] || 'N/A').toString().toUpperCase(), cajas: 0, dolares: 0 }; });
+            ventasGlobalesRaw.forEach(v => { const id = String(v.clienteId).trim().toUpperCase(); if(!clientesUnificados[id]) { clientesUnificados[id] = { id: id, nombre: v.clienteNombre, asesorCode: v.asesorCode, zona: v.zona, dia: v.diaVisita || 'N/A', cajas: 0, dolares: 0 }; } else if (clientesUnificados[id].asesorCode === 'N/A') { clientesUnificados[id].asesorCode = v.asesorCode; } });
+
+            Object.keys(ventasPorCliente).forEach(id => { if(clientesUnificados[id]) { clientesUnificados[id].cajas = ventasPorCliente[id].cajas; clientesUnificados[id].dolares = ventasPorCliente[id].dolares; } });
+
+            const isAsesor = usuarioSesion !== 'ADMIN';
+
+            const listaClientes = Object.values(clientesUnificados).map(c => { c.estado = (c.dolares > 0 || c.cajas > 0) ? 'ACTIVO' : 'INACTIVO'; return c; }).filter(c => {
+                return (fZona === 'TODOS' || c.zona === fZona) && (fDia === 'TODOS' || c.dia === fDia) && (fEstado === 'TODOS' || c.estado === fEstado) && (fAses === 'TODOS' || c.asesorCode === fAses);
+            }).sort((a,b) => b.dolares - a.dolares);
+
+            let htmlPC = ''; let htmlMovil = ''; let sumCajas = 0, sumDolares = 0;
+
+            if(listaClientes.length === 0) {
+                const cols = isAsesor ? 6 : 7;
+                const msj = '<div class="text-center py-8 font-bold text-slate-500">No se encontraron clientes con los filtros actuales.</div>'; document.getElementById('tablaTotalClientesPC').innerHTML = `<tr><td colspan="${cols}">${msj}</td></tr>`; document.getElementById('contenedorTarjetasMovil').innerHTML = msj; return;
+            }
+
+            listaClientes.forEach((c) => {
+                const cajas = Math.round(c.cajas).toLocaleString(); const dolares = c.dolares.toLocaleString('en-US', {minimumFractionDigits:1, maximumFractionDigits:1}); sumCajas += c.cajas; sumDolares += c.dolares;
+                const badgeEstado = c.estado === 'ACTIVO' ? '<span class="bg-emerald-100 text-emerald-800 text-[10px] px-2 py-1 rounded font-bold">🟢 ACTIVO</span>' : '<span class="bg-red-100 text-red-800 text-[10px] px-2 py-1 rounded font-bold">🔴 INACTIVO</span>';
+                const claseOpaca = c.estado === 'INACTIVO' ? 'opacity-70 bg-slate-50' : 'hover:bg-sky-50 transition'; const claseOpacaMovil = c.estado === 'INACTIVO' ? 'opacity-80 grayscale-[20%] bg-slate-50' : 'bg-white';
+                const nomAsesorMostrar = mapRutas[c.asesorCode] || c.asesorCode;
+                const nCli = c.nombre.replace(/'/g, "\\'"); 
+
+                htmlPC += `
+                    <tr onclick="abrirDetalleClientePortafolio('${c.id}', '${nCli}')" class="border-b border-slate-100 ${claseOpaca} hover:shadow-sm">
+                        <td class="px-4 py-3"><span class="font-bold text-slate-900 block">${c.nombre}</span><span class="text-[10px] text-slate-400 font-mono">ID: ${c.id}</span></td>
+                        <td class="px-4 py-3 text-xs text-slate-500">${c.zona}</td>
+                        ${!isAsesor ? `<td class="px-4 py-3 text-xs font-bold text-slate-700">${nomAsesorMostrar}</td>` : ''}
+                        <td class="px-4 py-3 text-xs font-bold text-center text-sky-700 bg-sky-50 rounded-md">${c.dia}</td>
+                        <td class="px-4 py-3 text-center">${badgeEstado}</td>
+                        <td class="px-4 py-3 text-right font-bold text-slate-600">${cajas}</td>
+                        <td class="px-4 py-3 text-right font-black ${c.estado === 'ACTIVO' ? 'text-emerald-600' : 'text-slate-400'}">$${dolares}</td>
+                    </tr>
+                `;
+                
+                htmlMovil += `
+                    <div onclick="abrirDetalleClientePortafolio('${c.id}', '${nCli}')" class="p-3 rounded-lg border border-slate-200 shadow-sm flex flex-col gap-2 relative ${claseOpacaMovil} active:scale-95 transition-transform">
+                        <div class="absolute top-0 right-0 bg-sky-100 text-sky-800 text-[10px] font-black px-2 py-1 rounded-bl-lg rounded-tr-lg border-b border-l border-sky-200 uppercase">${c.dia}</div>
+                        <div class="flex justify-between items-start border-b border-slate-100 pb-2 pr-12"><div><div class="mb-1">${badgeEstado}</div><span class="font-bold text-sm text-slate-900 block leading-tight">${c.nombre}</span><span class="text-[10px] text-slate-400 font-mono">ID: ${c.id}</span></div></div>
+                        <div class="flex justify-between items-center mt-1">
+                            <div class="flex flex-col gap-1 text-[10px] font-bold">
+                                <span class="bg-slate-100 text-slate-600 px-2 py-1 rounded w-fit">${c.zona}</span>
+                                ${!isAsesor ? `<span class="bg-indigo-50 text-indigo-700 px-2 py-1 rounded w-fit">👤 ${nomAsesorMostrar}</span>` : ''}
+                            </div>
+                            <div class="text-right"><span class="block text-sm font-black ${c.estado === 'ACTIVO' ? 'text-emerald-600' : 'text-slate-400'}">$${dolares}</span><span class="block text-[11px] font-bold text-slate-500">${cajas} Cjs</span></div>
+                        </div>
+                    </div>
+                `;
+            });
+
+            const colsTotal = isAsesor ? 4 : 5;
+            const totalGlobalPC = `<tr class="bg-slate-800 text-white font-bold sticky bottom-0"><td class="px-4 py-4 text-right uppercase text-xs tracking-wider" colspan="${colsTotal}">TOTALES (${listaClientes.length} Clientes)</td><td class="px-4 py-4 text-right text-sm">${Math.round(sumCajas).toLocaleString()}</td><td class="px-4 py-4 text-right text-emerald-400 text-sm">$${sumDolares.toLocaleString('en-US', {maximumFractionDigits:1})}</td></tr>`;
+            document.getElementById('tablaTotalClientesPC').innerHTML = htmlPC + totalGlobalPC; document.getElementById('contenedorTarjetasMovil').innerHTML = htmlMovil;
+        }
+    </script>
+</body>
+</html>
